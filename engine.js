@@ -52,8 +52,8 @@
     s = document.createElement('canvas'); s.width = s.height = 64;
     const g = s.getContext('2d');
     const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.2, color);
-    grd.addColorStop(0.5, color + '55'); grd.addColorStop(1, color + '00');
+    grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.14, color);
+    grd.addColorStop(0.34, color + '88'); grd.addColorStop(0.62, color + '22'); grd.addColorStop(1, color + '00');
     g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
     sprites.set(color, s); return s;
   }
@@ -147,7 +147,7 @@
       const r = coneR(y) * (0.5 + 0.5 * Math.sqrt(Math.random()));
       const tree = [Math.cos(a) * r, y - r * 0.09, Math.sin(a) * r];
       X.cloud.push({
-        kind: 'leaf', ci: (Math.random() * 6) | 0, size: 0.013 + Math.random() * 0.017,
+        kind: 'leaf', ci: (Math.random() * 6) | 0, size: 0.016 + Math.random() * 0.018,
         tw: 0.5 + Math.random() * 1.6, ph: Math.random() * 6.28,
         delay: Math.random() * 0.75 + (1 - y / R_Y) * 0.25, dur: 1.1 + Math.random() * 0.5,
         burst: Math.random() * 0.9 + 0.3,
@@ -162,7 +162,7 @@
       const r = coneR(y) * 1.045;
       const tree = [Math.cos(a) * r, y, Math.sin(a) * r];
       X.cloud.push({
-        kind: 'gold', ci: (Math.random() * 3) | 0, size: 0.018 + Math.random() * 0.012,
+        kind: 'gold', ci: (Math.random() * 3) | 0, size: 0.019 + Math.random() * 0.011,
         tw: 1.4 + Math.random() * 2.2, ph: (i / goldN) * Math.PI * 12 + Math.random() * 0.6,
         flow: 1, delay: Math.random() * 0.7 + (1 - y / R_Y) * 0.3, dur: 1.1 + Math.random() * 0.4,
         burst: Math.random() * 1.1 + 0.4,
@@ -249,7 +249,7 @@
     const morph = X.formK, burst = Math.sin(Math.PI * morph) * 0.55;
     const unit = X.unit, zoomK = 1 + (st.zoom - 1) * 0.15;
     const treeK = (mA === 0 ? 1 - morph : 0) + (mB === 0 ? morph : 0);
-    const dim = 0.5 + 0.5 * treeK;
+    const dim = 0.56 + 0.44 * treeK;
 
     // 云粒子
     for (let i = 0; i < X.cloud.length; i++) {
@@ -283,23 +283,32 @@
       let alpha, col, size;
       if (p.kind === 'leaf') {
         col = pal.leaf[p.ci];
-        alpha = front * (0.2 + 0.26 * Math.sin(t * p.tw + p.ph)) * (0.75 + 0.25 * beat);
+        alpha = front * (0.6 + 0.28 * Math.sin(t * p.tw + p.ph)) * (0.82 + 0.18 * beat);
         size = p.size * (0.85 + 0.35 * beat);
       } else if (p.kind === 'gold') {
         col = pal.gold[p.ci];
         const flow = 0.5 + 0.5 * Math.sin(p.ph - t * 2.4);
-        alpha = front * (0.18 + 0.6 * flow * flow) * (1 + 0.22 * beat);
+        alpha = front * (0.3 + 0.62 * flow * flow) * (1 + 0.18 * beat);
         size = p.size * (0.8 + 0.6 * flow);
       } else {
         col = pal.lights[p.ci];
         const tw = 0.5 + 0.5 * Math.sin(t * p.tw + p.ph);
-        alpha = front * (0.4 + 0.42 * tw) * (0.85 + 0.3 * beat);
+        alpha = front * (0.46 + 0.36 * tw) * (0.88 + 0.24 * beat);
         size = p.size * (0.9 + 0.25 * tw);
       }
       const r = size * s * unit * zoomK;
-      const R = r * (p.kind === 'leaf' ? 2.3 : p.kind === 'gold' ? 2.9 : 3.6) * (0.6 + 0.4 * treeK);
-      sctx.globalAlpha = Math.min(1, alpha * dim);
-      sctx.drawImage(sprite(col), px - R, py - R, R * 2, R * 2);
+      const halo = r * (p.kind === 'leaf' ? 2.0 : p.kind === 'gold' ? 2.3 : 3.1) * (0.66 + 0.34 * treeK);
+      const core = r * (p.kind === 'leaf' ? 0.82 : p.kind === 'gold' ? 0.9 : 1.3);
+      sctx.globalAlpha = Math.min(1, alpha * dim * (p.kind === 'leaf' ? 0.38 : 0.5));
+      sctx.drawImage(sprite(col), px - halo, py - halo, halo * 2, halo * 2);
+      sctx.globalAlpha = Math.min(1, alpha * 1.35 * dim);
+      sctx.fillStyle = col;
+      sctx.beginPath(); sctx.arc(px, py, Math.max(0.55, core), 0, 6.283); sctx.fill();
+      if (p.kind === 'orn') {
+        sctx.globalAlpha = Math.min(1, (0.3 + 0.35 * Math.sin(t * p.tw + p.ph)) * dim * (p.kind === 'orn' ? 1 : 0));
+        sctx.fillStyle = '#ffffff';
+        sctx.beginPath(); sctx.arc(px - core * 0.28, py - core * 0.3, Math.max(0.5, core * 0.42), 0, 6.283); sctx.fill();
+      }
     }
 
     // 星环（仅树形态）
@@ -320,9 +329,13 @@
           const camD = X.camZ / st.zoom - Z2; if (camD < 0.6) continue;
           const s = X.f / camD;
           const px = X.cx + X1 * s * unit, py = X.lakeY - (Y2 + ring.y) * s * unit;
-          const R = q.s * s * unit * 3.0;
-          sctx.globalAlpha = treeK * (0.3 + 0.6 * (0.5 + 0.5 * Math.sin(t * 3 + q.ph))) * 0.85;
+          const R = q.s * s * unit * 2.0;
+          const ra = treeK * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 3 + q.ph)));
+          sctx.globalAlpha = ra * 0.45;
           sctx.drawImage(sprite(pal.gold[0]), px - R, py - R, R * 2, R * 2);
+          sctx.globalAlpha = Math.min(1, ra * 1.25);
+          sctx.fillStyle = pal.gold[0];
+          sctx.beginPath(); sctx.arc(px, py, Math.max(0.6, q.s * s * unit * 0.85), 0, 6.283); sctx.fill();
         }
       }
     }
@@ -359,7 +372,7 @@
     // 湖面倒影
     ctx.save();
     ctx.beginPath(); ctx.rect(0, X.lakeY, X.W, X.H - X.lakeY); ctx.clip();
-    ctx.globalAlpha = 0.2;
+    ctx.globalAlpha = 0.24;
     ctx.translate(0, X.lakeY * 2); ctx.scale(1, -1);
     ctx.drawImage(scene, 0, 0, X.W, X.H);
     ctx.restore();
