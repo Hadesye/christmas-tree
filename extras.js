@@ -7,7 +7,7 @@
 
   // ---------- 背景缓存（渐变天空 + 星云 + 月亮 + 静态远星） ----------
   let bg = document.createElement('canvas'), bctx = bg.getContext('2d');
-  let skyStars = [], moon = { x: 0.78, y: 0.16 };
+  let skyStars = [], moon = { x: 0.85, y: 0.105 };
   function buildBg() {
     const W = X.W, H = X.H, d = X.DPR, pal = X.palettes[st.paletteIdx];
     bg.width = Math.max(1, Math.round(W * d)); bg.height = Math.max(1, Math.round(H * d));
@@ -34,6 +34,37 @@
     bctx.fillStyle = 'rgba(210,190,150,.25)';
     bctx.beginPath(); bctx.arc(mx - mr * 0.3, my - mr * 0.15, mr * 0.22, 0, 6.283); bctx.fill();
     bctx.beginPath(); bctx.arc(mx + mr * 0.25, my + mr * 0.3, mr * 0.16, 0, 6.283); bctx.fill();
+    // 远山松林剪影（冰蓝 / 水彩风格）
+    if (pal.style === 'ice' || pal.style === 'paint') {
+    function pineRow(baseY, color, hMin, hMax, alpha) {
+      bctx.save(); bctx.globalAlpha = alpha; bctx.fillStyle = color;
+      let px = rnd(-10, 10);
+      while (px < W + 20) {
+        const h = rnd(hMin, hMax), w = h * 0.42;
+        bctx.beginPath();
+        bctx.moveTo(px, baseY - h);
+        bctx.lineTo(px + w * 0.42, baseY - h * 0.45); bctx.lineTo(px + w * 0.2, baseY - h * 0.45);
+        bctx.lineTo(px + w * 0.62, baseY - h * 0.16); bctx.lineTo(px + w * 0.26, baseY - h * 0.16);
+        bctx.lineTo(px + w * 0.8, baseY); bctx.lineTo(px - w * 0.8, baseY);
+        bctx.lineTo(px - w * 0.26, baseY - h * 0.16); bctx.lineTo(px - w * 0.62, baseY - h * 0.16);
+        bctx.lineTo(px - w * 0.2, baseY - h * 0.45); bctx.lineTo(px - w * 0.42, baseY - h * 0.45);
+        bctx.closePath(); bctx.fill();
+        px += w * rnd(0.75, 1.5);
+      }
+      bctx.restore();
+    }
+    const lowVis = X.H < 520;
+    pineRow(X.lakeY + 5, '#0a2238', X.H * (lowVis ? 0.08 : 0.13), X.H * (lowVis ? 0.16 : 0.26), 0.5);
+    pineRow(X.lakeY + 7, '#051423', X.H * (lowVis ? 0.06 : 0.09), X.H * (lowVis ? 0.12 : 0.19), 0.9);
+    // 湖面雪点
+    bctx.fillStyle = '#bfe0ff';
+    for (let i = 0; i < 200; i++) {
+      bctx.globalAlpha = rnd(0.05, 0.26);
+      const sc = rnd(0.7, 1.9);
+      bctx.fillRect(rnd(0, W), rnd(X.lakeY + 8, H), sc, sc);
+    }
+    bctx.globalAlpha = 1;
+    }
     // 地平线雾光
     const hg = bctx.createLinearGradient(0, H * 0.6, 0, H * 0.78);
     hg.addColorStop(0, 'rgba(0,0,0,0)'); hg.addColorStop(1, X.hexA(pal.aurora[0], 0.12));
@@ -49,6 +80,7 @@
   function drawAurora(ctx, t) {
     const W = X.W, H = X.H, pal = X.palettes[st.paletteIdx];
     const k = st.reduced ? 0.25 : 1;
+    const am = (pal.auroraA != null ? pal.auroraA : 0.2) / 0.2;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (let b = 0; b < 3; b++) {
       const col = pal.aurora[b], baseY = H * (0.12 + b * 0.075), amp = H * (0.05 + b * 0.015);
@@ -60,7 +92,7 @@
       }
       const bottom = baseY + H * (0.2 + b * 0.04);
       const g = ctx.createLinearGradient(0, baseY - amp, 0, bottom);
-      g.addColorStop(0, X.hexA(col, 0)); g.addColorStop(0.16, X.hexA(col, 0.2 - b * 0.03)); g.addColorStop(0.55, X.hexA(col, 0.07)); g.addColorStop(1, X.hexA(col, 0));
+      g.addColorStop(0, X.hexA(col, 0)); g.addColorStop(0.16, X.hexA(col, (0.2 - b * 0.03) * am)); g.addColorStop(0.55, X.hexA(col, 0.07 * am)); g.addColorStop(1, X.hexA(col, 0));
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.moveTo(top[0][0], bottom);
       for (const p of top) ctx.lineTo(p[0], p[1]);
@@ -246,11 +278,13 @@
 
   // ---------- 祝福文字 / URL 参数 ----------
   const params = new URLSearchParams(location.search);
-  const DEFAULT_MSG = '愿你眼有星辰，心有暖阳，所念皆如愿，所行皆坦途，平安喜乐，岁岁平安。';
+  const DEFAULT_MSG = '愿你牵挂的人，这个冬天都好；替他们许愿的时候，记得也给自己许个愿。';
   function applyGreeting(to, msg) {
     const line = $('toLine'); line.textContent = 'To ';
     const b = document.createElement('b'); b.textContent = to || '亲爱的你'; line.appendChild(b);
-    $('msgLine').textContent = msg || DEFAULT_MSG;
+    const ln = $('letterName'), lm = $('letterMsg');
+    if (ln) ln.textContent = to || '亲爱的你';
+    if (lm) lm.textContent = msg || DEFAULT_MSG;
   }
   if (params.get('theme') != null && !isNaN(+params.get('theme'))) X.setPalette(+params.get('theme'));
   applyGreeting(params.get('to'), params.get('msg'));

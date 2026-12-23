@@ -164,6 +164,44 @@
     .btn svg { width: 17px; height: 17px; }
     .sw { width: 18px; height: 18px; }
   }
+  .letter {
+    position: fixed; right: clamp(18px, 5vw, 72px); top: 34%;
+    width: min(272px, 27vw); text-align: left;
+    color: rgba(234, 242, 255, .84);
+    font-family: Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(12px, 1.2vw, 15px); line-height: 1.95; letter-spacing: .06em;
+    padding: 16px 18px; border-left: 1px solid rgba(255, 255, 255, .18);
+    background: linear-gradient(90deg, rgba(8, 18, 34, .5), rgba(8, 18, 34, 0));
+    border-radius: 0 12px 12px 0;
+    opacity: 0; animation: rise calc(1.4s * var(--motion)) var(--ease) 1.2s forwards;
+    pointer-events: none;
+  }
+  .letter-to { color: var(--soft); font-size: .92em; letter-spacing: .14em; }
+  .letter-to b { color: var(--accent); font-weight: 600; }
+  .letter-title { margin: 6px 0 8px; font-size: 1.35em; color: #fff; letter-spacing: .16em; text-shadow: 0 0 18px rgba(160, 210, 255, .45); }
+  .letter p { margin: 0; }
+  .script {
+    position: fixed; left: 0; right: 0; bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    text-align: center; pointer-events: none;
+    font-family: "Brush Script MT", "Segoe Script", "Snell Roundhand", "Apple Chancery", cursive;
+    font-size: clamp(26px, 5vw, 48px); font-style: italic; letter-spacing: .03em;
+    color: #f2f8ff;
+    text-shadow: 0 0 18px rgba(150, 205, 255, .75), 0 0 42px rgba(90, 160, 255, .45);
+    opacity: 0; animation: rise calc(1.4s * var(--motion)) var(--ease) 1.6s forwards;
+  }
+  @media (max-width: 720px) {
+    .letter {
+      right: 0; left: 0; margin: 0 auto; top: calc(116px + env(safe-area-inset-top, 0px));
+      width: min(350px, 90vw); text-align: center;
+      border-left: 0; border-top: 1px solid rgba(255, 255, 255, .14);
+      background: linear-gradient(180deg, rgba(8, 18, 34, .4), rgba(8, 18, 34, 0));
+      border-radius: 12px; padding: 8px 10px 5px;
+      font-size: 11px; line-height: 1.7; letter-spacing: .04em;
+    }
+    .letter-title { margin: 2px 0 4px; font-size: 1.2em; }
+    .script { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); font-size: clamp(24px, 7.6vw, 34px); }
+    .hint { bottom: calc(124px + env(safe-area-inset-bottom, 0px)); font-size: 11px; }
+  }
   @media (prefers-reduced-motion: reduce) { :root { --motion: .001; } }
 </style>
 </head>
@@ -173,9 +211,14 @@
 <header class="top">
   <div class="to" id="toLine">To <b>亲爱的你</b></div>
   <h1 class="title">圣诞快乐</h1>
-  <div class="sub" id="msgLine">愿你眼有星辰，心有暖阳，所念皆如愿，所行皆坦途，平安喜乐，岁岁平安。</div>
 </header>
 
+<aside class="letter" aria-label="圣诞信笺">
+  <div class="letter-to">TO：<b id="letterName">亲爱的你</b></div>
+  <div class="letter-title">圣诞快乐！</div>
+  <p id="letterMsg">愿你牵挂的人，这个冬天都好；替他们许愿的时候，记得也给自己许个愿。</p>
+</aside>
+<div class="script">Merry Christmas</div>
 <div class="hint" id="hint">拖动旋转 · 双指/滚轮缩放 · 点击放烟花</div>
 
 <div class="panel" id="panel">
