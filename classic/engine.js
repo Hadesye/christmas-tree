@@ -237,7 +237,7 @@
     st.yawVel *= Math.pow(0.94, dt * 60);
     st.pitch += (st.pitchTarget - st.pitch) * Math.min(1, dt * 8);
     st.zoom += (st.zoomTarget - st.zoom) * Math.min(1, dt * 8);
-    const beat = st.beat = 0.5 + 0.5 * Math.sin(t * 2.6);
+    const beat = st.beat = X.musicOn ? Math.max(0.15, st.beat - dt * 3.4) : 0.5 + 0.5 * Math.sin(t * 2.6);
 
     const pal = X.palettes[st.paletteIdx];
     sctx.clearRect(0, 0, X.W, X.H);

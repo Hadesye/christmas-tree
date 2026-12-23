@@ -159,7 +159,7 @@
     // 计划事件
     for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
     // 开场与变形完成后的礼花
-    if (!introShown && t - st.introStart > 2.15) { introShown = true; skyBurst(3); nextAuto = t + 7; }
+    if (!introShown && t - st.introStart > 2.15) { introShown = true; skyBurst(3); nextAuto = t + 7; try { const sp = X.project(0, 2.72, 0); burst(sp[0], sp[1], { type: 'willow', power: 5.4, color: pal.style === 'rose' ? '#ffd6ec' : pal.style === 'ice' ? '#dff1ff' : '#ffd88a' }); } catch (_) {} }
     if (introShown && lastFormShown !== st.formIdx) {
       lastFormShown = st.formIdx;
       if (st.formIdx !== 0) { skyBurst(2); toast('粒子已汇聚成「' + X.formLabels[X.forms[st.formIdx]] + '」'); }
@@ -228,71 +228,247 @@
     if (audio.on) chime();
   };
 
-  // ---------- 八音盒：Web Audio 合成《Jingle Bells》 ----------
-  const audio = { ctx: null, on: false, timer: 0, next: 0, step: 0, master: null, delay: null };
+  // ---------- 音乐盒：Web Audio 多层编曲《Jingle Bells》 ----------
+  const audio = { ctx: null, on: false, timer: 0, bar: 0, nextTime: 0, master: null, wet: null, noise: null };
+  const BPM = 112, BEAT = 60 / BPM, BAR = BEAT * 4;
   const NOTE = { 'C5': 72, 'D5': 74, 'E5': 76, 'F5': 77, 'G5': 79, 'A5': 81, 'B5': 83, 'C6': 84 };
-  // [音名, 拍数]
+  const N = x => NOTE[x] || x;
+  // 主旋律：16 小节，每小节 4 拍
   const MELODY = [
-    ['E5', .5], ['E5', .5], ['E5', 1], ['E5', .5], ['E5', .5], ['E5', 1],
-    ['E5', .5], ['G5', .5], ['C5', .75], ['D5', .25], ['E5', 1.6],
-    ['F5', .5], ['F5', .5], ['F5', .75], ['F5', .25], ['F5', .5], ['E5', .5], ['E5', .5], ['E5', .25], ['E5', .25],
-    ['E5', .5], ['D5', .5], ['D5', .5], ['E5', .5], ['D5', 1], ['G5', 1],
-    ['E5', .5], ['E5', .5], ['E5', 1], ['E5', .5], ['E5', .5], ['E5', 1],
-    ['E5', .5], ['G5', .5], ['C5', .75], ['D5', .25], ['E5', 1.6],
-    ['F5', .5], ['F5', .5], ['F5', .75], ['F5', .25], ['F5', .5], ['E5', .5], ['E5', .5], ['E5', .25], ['E5', .25],
-    ['G5', .5], ['G5', .5], ['F5', .5], ['D5', .5], ['C5', 1.6]
+    [[N('E5'), 1], [N('E5'), 1], [N('E5'), 2]],
+    [[N('E5'), 1], [N('E5'), 1], [N('E5'), 2]],
+    [[N('E5'), 1], [N('G5'), 1], [N('C5'), 1], [N('D5'), 1]],
+    [[N('E5'), 3], [0, 1]],
+    [[N('F5'), 1], [N('F5'), 1], [N('F5'), 1], [N('F5'), 1]],
+    [[N('F5'), 1], [N('E5'), 1], [N('E5'), 1], [N('E5'), 1]],
+    [[N('E5'), 1], [N('D5'), 1], [N('D5'), 1], [N('E5'), 1]],
+    [[N('D5'), 2], [N('G5'), 2]],
+    [[N('E5'), 1], [N('E5'), 1], [N('E5'), 2]],
+    [[N('E5'), 1], [N('E5'), 1], [N('E5'), 2]],
+    [[N('E5'), 1], [N('G5'), 1], [N('C5'), 1], [N('D5'), 1]],
+    [[N('E5'), 3], [0, 1]],
+    [[N('F5'), 1], [N('F5'), 1], [N('F5'), 1], [N('F5'), 1]],
+    [[N('F5'), 1], [N('E5'), 1], [N('E5'), 1], [N('E5'), 1]],
+    [[N('G5'), 1], [N('G5'), 1], [N('F5'), 1], [N('D5'), 1]],
+    [[N('C5'), 4]]
   ];
-  const BPM = 132, BEAT = 60 / BPM;
-  function tone(midi, when, beats) {
-    const c = audio.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), dur = Math.min(1.6, beats * BEAT * 1.8 + 0.25);
-    [[1, 0.55, 'sine'], [2, 0.16, 'sine'], [3.01, 0.07, 'sine'], [4.2, 0.04, 'triangle']].forEach(function (h, i) {
-      const o = c.createOscillator(), g = c.createGain();
-      o.type = h[2]; o.frequency.value = f * h[0];
-      g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(h[1] * 0.5, when + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0008, when + dur * (i === 0 ? 1 : 0.35));
-      o.connect(g); g.connect(audio.master);
-      if (i === 0) { g.connect(audio.delay); }
-      o.start(when); o.stop(when + dur + 0.05);
+  const CHORDS = ['C', 'C', 'C', 'C', 'F', 'F', 'C', 'G', 'C', 'C', 'C', 'C', 'F', 'C', 'G', 'C'];
+  const CHORD_TONES = { C: [60, 64, 67], F: [65, 69, 72], G: [67, 71, 74], Am: [69, 72, 76], Dm: [62, 65, 69] };
+  const BASS_ROOT = { C: 48, F: 41, G: 43, Am: 45, Dm: 50 };
+
+  function midi(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function makeNoise(c) {
+    const len = c.sampleRate * 1.2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  function makeReverb(c) {
+    const len = c.sampleRate * 2.4, buf = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    const cv = c.createConvolver(); cv.buffer = buf; return cv;
+  }
+
+  // 钟琴 / 八音盒音色
+  function celesta(c, dest, midiN, when, dur, vel) {
+    const f = midi(midiN), g = c.createGain();
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(0.5 * vel, when + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.28 * vel, when + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0008, when + Math.max(0.45, dur));
+    g.connect(dest);
+    [[1, 1, 'sine', 1], [2, 0.32, 'sine', 0.75], [3.01, 0.12, 'sine', 0.4], [4.16, 0.06, 'triangle', 0.3]].forEach(function (h) {
+      const o = c.createOscillator(); o.type = h[2]; o.frequency.value = f * h[0];
+      const og = c.createGain(); og.gain.value = h[1];
+      o.connect(og); og.connect(g); o.start(when); o.stop(when + Math.max(0.5, dur) + 0.1);
     });
   }
-  function schedule() {
-    if (!audio.on || !audio.ctx) return;
-    const c = audio.ctx;
-    while (audio.next < c.currentTime + 0.25) {
-      const n = MELODY[audio.step % MELODY.length];
-      tone(NOTE[n[0]], Math.max(audio.next, c.currentTime + 0.02), n[1]);
-      if (audio.step % 8 === 0) tone(NOTE['C5'] - 12, audio.next, 0.8);
-      audio.next += n[1] * BEAT; audio.step++;
-    }
+  // 星光琶音（高音区小铃铛）
+  function pluck(c, dest, midiN, when, vel) {
+    const f = midi(midiN), o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2.005;
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(0.17 * vel, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0006, when + 0.55);
+    const g2 = c.createGain(); g2.gain.value = 0.22; o2.connect(g2); g2.connect(g);
+    o.connect(g); g.connect(dest);
+    o.start(when); o2.start(when); o.stop(when + 0.6); o2.stop(when + 0.6);
   }
+  // 柔和铺底和弦 Pad
+  function pad(c, dest, notes, when, dur) {
+    notes.forEach(function (m, idx) {
+      [-5, 6].forEach(function (cents) {
+        const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+        o.type = idx === 1 ? 'triangle' : 'sawtooth';
+        o.frequency.value = midi(m) * Math.pow(2, cents / 1200);
+        lp.type = 'lowpass'; lp.frequency.value = 780; lp.Q.value = 0.4;
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(0.028, when + 0.55);
+        g.gain.setValueAtTime(0.028, when + dur * 0.72);
+        g.gain.linearRampToValueAtTime(0, when + dur + 0.35);
+        o.connect(lp); lp.connect(g); g.connect(dest);
+        o.start(when); o.stop(when + dur + 0.45);
+      });
+    });
+  }
+  // 贝斯
+  function bass(c, dest, midiN, when, dur) {
+    const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.value = midi(midiN);
+    const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = midi(midiN - 12); const g2 = c.createGain(); g2.gain.value = 0.45; o2.connect(g2); g2.connect(g);
+    lp.type = 'lowpass'; lp.frequency.value = 420;
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(0.34, when + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.12, when + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+    o.connect(g); g2.connect(g); g.connect(lp); lp.connect(dest);
+    o.start(when); o2.start(when); o.stop(when + dur + 0.05); o2.stop(when + dur + 0.05);
+  }
+  // 雪橇铃
+  function sleigh(c, dest, when, vel, accent) {
+    if (!audio.noise) return;
+    const src = c.createBufferSource(); src.buffer = audio.noise;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = accent ? 5200 : 6200 + Math.random() * 900; bp.Q.value = 1.4;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime((accent ? 0.085 : 0.045) * vel, when + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0006, when + (accent ? 0.14 : 0.085));
+    src.connect(bp); bp.connect(g); g.connect(dest);
+    src.start(when, Math.random() * 0.5, 0.2);
+  }
+
+  let SCALE = [0, 2, 4, 5, 7, 9, 11]; // 大调音阶半音表（C）
+  function scaleShift(m, steps) {
+    const oct = Math.floor(m / 12), pc = m % 12;
+    let deg = SCALE.indexOf(pc); if (deg < 0) deg = 0;
+    let nd = deg + steps, no = oct;
+    while (nd < 0) { nd += 7; no--; }
+    while (nd > 6) { nd -= 7; no++; }
+    return no * 12 + SCALE[nd];
+  }
+
   function ensureAudio() {
     if (audio.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
-    audio.ctx = new AC();
-    const master = audio.master = audio.ctx.createGain(); master.gain.value = 0.5;
-    const comp = audio.ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(audio.ctx.destination);
-    const dly = audio.delay = audio.ctx.createDelay(1); dly.delayTime.value = 0.29;
-    const fb = audio.ctx.createGain(); fb.gain.value = 0.3;
-    const lp = audio.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
-    dly.connect(lp); lp.connect(fb); fb.connect(dly); lp.connect(master);
+    const c = audio.ctx = new AC();
+    const master = audio.master = c.createGain(); master.gain.value = 0.62;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.22;
+    master.connect(comp); comp.connect(c.destination);
+    // 混响总线
+    const rv = makeReverb(c), wet = audio.wet = c.createGain(); wet.gain.value = 0.32;
+    wet.connect(rv); rv.connect(master);
+    // 主延迟
+    const dly = c.createDelay(1); dly.delayTime.value = BEAT * 0.75;
+    const fb = c.createGain(); fb.gain.value = 0.26;
+    const dlp = c.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 3000;
+    dly.connect(dlp); dlp.connect(fb); fb.connect(dly); dlp.connect(master); dlp.connect(wet);
+    audio.delay = dly;
+    audio.noise = makeNoise(c);
+  }
+
+  function scheduleBar(barIdx, t0) {
+    const c = audio.ctx;
+    const chordName = CHORDS[barIdx % CHORDS.length];
+    const chord = CHORD_TONES[chordName];
+    const isB = (barIdx % 16) >= 8;
+    // 1) Pad 和弦铺底
+    pad(c, audio.master, chord, t0, BAR);
+    pad(c, audio.wet, chord.map(m => m + 12), t0, BAR);
+    // 2) 贝斯
+    bass(c, audio.master, BASS_ROOT[chordName], t0, BEAT * 1.6);
+    bass(c, audio.master, BASS_ROOT[chordName], t0 + BEAT * 2, BEAT * 1.2);
+    // 3) 主旋律钟琴（含八分摇摆与力度变化）
+    const bar = MELODY[barIdx % MELODY.length];
+    let beatPos = 0;
+    bar.forEach(function (nt, i) {
+      const [m, d] = nt;
+      if (m) {
+        let tt = t0 + beatPos * BEAT;
+        // 轻摇摆：反拍八分音符略后移
+        const eighth = Math.round(beatPos * 2);
+        if (Math.abs(beatPos * 2 - eighth) < 0.01 && eighth % 2 === 1) tt += BEAT * 0.085;
+        tt += (Math.random() - 0.5) * 0.012;
+        const vel = (i === 0 || d >= 2 ? 1.0 : 0.82) * (0.9 + Math.random() * 0.16);
+        celesta(c, audio.master, m, tt, d * BEAT * 1.15 + 0.35, vel);
+        celesta(c, audio.wet, m, tt, d * BEAT * 1.15 + 0.35, vel * 0.7);
+        if (d >= 1 && i % 2 === 0 && !isB) {
+          // 三度和声点缀
+          celesta(c, audio.master, scaleShift(m, -2), tt + 0.01, d * BEAT * 1.0 + 0.25, vel * 0.32);
+        }
+        if (i === 0) audio.delay && setTimeout(function () {}, 0);
+      }
+      beatPos += d;
+    });
+    // 4) 星光琶音：每半拍一颗高音铃铛
+    for (let e = 0; e < 8; e++) {
+      if (Math.random() < 0.18) continue;
+      const tn = chord[(e + barIdx) % 3] + 24 + (Math.random() < 0.25 ? 12 : 0);
+      const tt = t0 + e * BEAT * 0.5 + (e % 2 ? BEAT * 0.085 : 0);
+      pluck(c, audio.master, tn, tt, 0.55 + Math.random() * 0.45);
+      pluck(c, audio.wet, tn, tt, 0.5);
+    }
+    // 5) 雪橇铃：八分节奏，正拍更响
+    for (let e = 0; e < 8; e++) {
+      const tt = t0 + e * BEAT * 0.5 + (e % 2 ? BEAT * 0.085 : 0);
+      sleigh(c, audio.master, tt, 0.7 + Math.random() * 0.3, e % 4 === 0);
+      sleigh(c, audio.wet, tt, 0.6, false);
+    }
+    // 6) 树体随节拍脉动
+    if (audio.on) {
+      for (let b = 0; b < 4; b++) {
+        setTimeout(function () { if (audio.on) X.state.beat = b === 0 ? 1.35 : 1.0; }, Math.max(0, (t0 + b * BEAT - c.currentTime) * 1000));
+      }
+    }
+  }
+
+  function scheduler() {
+    if (!audio.on || !audio.ctx) return;
+    const c = audio.ctx;
+    if (audio.nextTime < c.currentTime - 0.3) audio.nextTime = c.currentTime + 0.08;
+    while (audio.nextTime < c.currentTime + 0.6) {
+      scheduleBar(audio.bar, audio.nextTime);
+      audio.bar++;
+      audio.nextTime += BAR;
+    }
   }
   function toggleMusic(force) {
     ensureAudio();
     audio.on = force != null ? force : !audio.on;
+    X.musicOn = audio.on;
     if (audio.on) {
       audio.ctx.resume();
-      audio.next = audio.ctx.currentTime + 0.12;
-      audio.timer = setInterval(schedule, 90); schedule();
-    } else { clearInterval(audio.timer); }
+      if (!audio.timer) { audio.timer = setInterval(scheduler, 90); }
+      audio.nextTime = audio.ctx.currentTime + 0.12;
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      scheduler();
+    } else {
+      // 淡出而非硬切
+      try {
+        audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
+        audio.master.gain.setValueAtTime(audio.master.gain.value, audio.ctx.currentTime);
+        audio.master.gain.linearRampToValueAtTime(0, audio.ctx.currentTime + 0.25);
+      } catch (_) {}
+      setTimeout(function () {
+        if (audio.on) { audio.master.gain.cancelScheduledValues(audio.ctx.currentTime); audio.master.gain.setValueAtTime(0.62, audio.ctx.currentTime); return; }
+        clearInterval(audio.timer); audio.timer = 0;
+      }, 280);
+    }
+    if (audio.on) {
+      try {
+        audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
+        audio.master.gain.setValueAtTime(0.62, audio.ctx.currentTime);
+      } catch (_) {}
+    }
     $('musicBtn').classList.toggle('on', audio.on);
   }
   function chime() {
-    if (!audio.on) return;
-    const c = audio.ctx, when = c.currentTime + 0.01, f = 1320 * rnd(0.9, 1.15);
-    const o = c.createOscillator(), g = c.createGain();
-    o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.14, when); g.gain.exponentialRampToValueAtTime(0.0006, when + 0.5);
-    o.connect(g); g.connect(audio.master); o.start(when); o.stop(when + 0.55);
+    if (!audio.on || !audio.ctx) return;
+    const c = audio.ctx, when = c.currentTime + 0.01;
+    [88, 91, 96].forEach(function (m, i) { pluck(c, audio.master, m, when + i * 0.05, 0.9); pluck(c, audio.wet, m, when + i * 0.05, 0.7); });
   }
 
   // ---------- 提示 ----------
