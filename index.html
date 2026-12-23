@@ -6168,7 +6168,7 @@ void main() {
   }, 6000);
 
   // ---- 形态变幻：圣诞树 -> 散开 -> 爱心 -> 五角星 -> 雪球 -> 礼物盒 -> 圣诞树 循环 ----
-  var SHAPES = [1, 2, 3, 4, 0], shapeIdx = 0, morphBusy = false;
+  var SHAPES = [1, 0], shapeIdx = 0, morphBusy = false;
   function morphTo(shape) {
     var A = window.__AURORA__;
     if (!A || !A.uniforms || morphBusy) return;
