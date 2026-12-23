@@ -246,11 +246,11 @@
 
   // ---------- 祝福文字 / URL 参数 ----------
   const params = new URLSearchParams(location.search);
+  const DEFAULT_MSG = '愿你眼有星辰，心有暖阳，所念皆如愿，所行皆坦途，平安喜乐，岁岁平安。';
   function applyGreeting(to, msg) {
-    const line = $('toLine'); line.textContent = '致 ';
-    const b = document.createElement('b'); b.textContent = to || '特别的你'; line.appendChild(b);
-    line.appendChild(document.createTextNode(' · 专属圣诞夜'));
-    $('sub') && (document.querySelector('.sub').textContent = msg || 'MERRY CHRISTMAS');
+    const line = $('toLine'); line.textContent = 'To ';
+    const b = document.createElement('b'); b.textContent = to || '亲爱的你'; line.appendChild(b);
+    $('msgLine').textContent = msg || DEFAULT_MSG;
   }
   if (params.get('theme') != null && !isNaN(+params.get('theme'))) X.setPalette(+params.get('theme'));
   applyGreeting(params.get('to'), params.get('msg'));

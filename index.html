@@ -58,9 +58,14 @@
     opacity: 0; animation: rise calc(1.3s * var(--motion)) var(--ease) .45s forwards;
   }
   .sub {
-    font-size: clamp(10px, 2.6vw, 12px);
-    letter-spacing: .5em; text-indent: .5em;
+    margin-top: 2px;
+    max-width: min(92vw, 560px);
+    font-family: Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(11.5px, 3.1vw, 15px);
+    line-height: 1.75;
+    letter-spacing: .1em;
     color: var(--soft);
+    text-wrap: balance;
     opacity: 0; animation: rise calc(1.2s * var(--motion)) var(--ease) .8s forwards;
   }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -166,9 +171,9 @@
 <canvas id="stage" aria-label="3D 粒子圣诞树"></canvas>
 
 <header class="top">
-  <div class="to" id="toLine">致 <b>特别的你</b> · 专属圣诞夜</div>
+  <div class="to" id="toLine">To <b>亲爱的你</b></div>
   <h1 class="title">圣诞快乐</h1>
-  <div class="sub">MERRY CHRISTMAS</div>
+  <div class="sub" id="msgLine">愿你眼有星辰，心有暖阳，所念皆如愿，所行皆坦途，平安喜乐，岁岁平安。</div>
 </header>
 
 <div class="hint" id="hint">拖动旋转 · 双指/滚轮缩放 · 点击放烟花</div>
@@ -178,7 +183,7 @@
     <input id="nameInput" maxlength="16" placeholder="输入 TA 的名字" autocomplete="off">
   </label>
   <label>想说的话
-    <input id="msgInput" maxlength="28" placeholder="圣诞快乐，愿你被星光偏爱" autocomplete="off">
+    <input id="msgInput" maxlength="40" placeholder="愿你眼有星辰，心有暖阳，所念皆如愿…" autocomplete="off">
   </label>
   <div class="row">
     <button class="primary" id="saveBtn">生成专属链接</button>
