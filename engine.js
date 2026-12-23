@@ -10,6 +10,12 @@
   };
 
   X.palettes = [
+    { name: '鎏金翡翠', style: 'gold', sw: 'linear-gradient(135deg,#ffd27a,#1e8a5e)',
+      sky: ['#141026', '#0b0a1c', '#05040d'], lake: ['#141026', '#05040d'],
+      leaf: ['#1e8a5e', '#2aa86b', '#0f6b47', '#3ec27c', '#166f4e', '#59d38a'],
+      gold: ['#ffd27a', '#ffbf5c', '#ffe6ad'],
+      lights: ['#ff4d4d', '#ffd86b', '#ff5a3c', '#fff0b8', '#ff8a3c'],
+      star: '#ffe08a', aurora: ['#2fe0c4', '#6a5cff', '#d78bff'], auroraA: 0.3 },
     { name: '粉玫瑰星光', style: 'rose', sw: 'linear-gradient(135deg,#ffc2dc,#ff6fae)',
       sky: ['#190a24', '#0d0516', '#04020a'], lake: ['#1a0a24', '#04020a'],
       leaf: ['#ff9ecb', '#ffb6d8', '#ff7fb8', '#ffd0e6', '#ff6fae', '#ffe3f1'],
@@ -22,12 +28,6 @@
       gold: ['#ffd88a', '#ffe6b0', '#ffc56b'],
       lights: ['#ffd88a', '#ffffff', '#bfe6ff', '#ffb86b', '#9fd8ff'],
       star: '#f6fbff', aurora: ['#2fe0b8', '#3a8dff', '#7a6bff'], auroraA: 0.16 },
-    { name: '翠绿萤光', style: 'leaf', sw: 'linear-gradient(135deg,#39e07a,#ffe14d)',
-      sky: ['#05130d', '#020906', '#010403'], lake: ['#0a2416', '#010503'],
-      leaf: ['#39e07a', '#7dff9a', '#c6ff6b', '#16b45a', '#eaffb0', '#2ff0a0'],
-      gold: ['#f0ff9a', '#d6ff7a', '#ffffff'],
-      lights: ['#ffe14d', '#7dff9a', '#ffffff', '#c6ff6b', '#39e07a'],
-      star: '#ffe14d', aurora: ['#1fd67a', '#8dff5a', '#17a8a0'], auroraA: 0.06 },
     { name: '水彩油画', style: 'paint', sw: 'linear-gradient(135deg,#b7a6ff,#ff9ecb)',
       sky: ['#141220', '#0b0913', '#040308'], lake: ['#191426', '#050409'],
       leaf: ['#b7a6ff', '#ff9ecb', '#8fd8ff', '#ffd9a8', '#c9a8ff', '#f3c6e4'],
@@ -251,7 +251,16 @@
     const dim = 0.56 + 0.44 * treeK;
 
     // 粉玫瑰星光：树体柔光底
-    if (pal.style === 'rose' && treeK > 0.01) {
+    if (pal.style === 'gold' && treeK > 0.01) {
+      const base = X.project(0, 0.42, 0);
+      const gr = unit * 1.3 * base[2];
+      const rg = sctx.createRadialGradient(base[0], base[1], 0, base[0], base[1], gr);
+      rg.addColorStop(0, 'rgba(255,196,110,' + (0.34 * treeK * dim) + ')');
+      rg.addColorStop(0.5, 'rgba(60,190,120,' + (0.2 * treeK * dim) + ')');
+      rg.addColorStop(1, 'rgba(40,140,90,0)');
+      sctx.save(); sctx.fillStyle = rg;
+      sctx.beginPath(); sctx.ellipse(base[0], base[1], gr, gr * 0.92, 0, 0, 6.283); sctx.fill(); sctx.restore();
+    } else if (pal.style === 'rose' && treeK > 0.01) {
       const apex = X.project(0, 2.5, 0), bm = X.project(0, 0.04, 0), bl = X.project(-RB * 0.86, 0.04, 0), br = X.project(RB * 0.86, 0.04, 0);
       const g0 = sctx.createLinearGradient(0, apex[1], 0, bm[1]);
       g0.addColorStop(0, 'rgba(255,170,212,' + (0.34 * treeK * dim) + ')');
@@ -321,9 +330,10 @@
           sctx.beginPath(); sctx.arc(px, py, Math.max(1.2, r * (p.kind === 'orn' ? 1.45 : 1.0)), 0, 6.283); sctx.fill();
         }
       } else {
-        const isIce = pal.style === 'ice' || pal.style === 'rose';
+        const isIce = pal.style === 'ice' || pal.style === 'rose' || pal.style === 'gold';
         const isRose = pal.style === 'rose';
-        const sz = Math.max(isIce ? 0.95 : 1.3, r * (isRose ? (p.kind === 'leaf' ? 0.62 : p.kind === 'orn' ? 1.1 : 1.0) : isIce ? (p.kind === 'leaf' ? 0.98 : p.kind === 'gold' ? 1.15 : 1.45) : (p.kind === 'leaf' ? 0.98 : p.kind === 'gold' ? 1.2 : 1.4))) * (0.75 + 0.25 * treeK);
+        const isGold = pal.style === 'gold';
+        const sz = Math.max(isIce ? 0.95 : 1.3, r * (isGold ? (p.kind === 'leaf' ? 0.86 : 0.95) : isRose ? (p.kind === 'leaf' ? 0.62 : p.kind === 'orn' ? 1.1 : 1.0) : isIce ? (p.kind === 'leaf' ? 0.98 : p.kind === 'gold' ? 1.15 : 1.45) : (p.kind === 'leaf' ? 0.98 : p.kind === 'gold' ? 1.2 : 1.4))) * (0.75 + 0.25 * treeK);
         const h = sz / 2;
         if (isIce && p.kind !== 'leaf') {
           const hr = r * 2.2;
@@ -343,14 +353,24 @@
           sctx.restore();
           continue;
         }
-        sctx.globalAlpha = Math.min(1, alpha * (isRose ? 1.05 : isIce ? 1.7 : 1.55) * dim);
+        if (isGold && p.kind === 'orn') {
+          const hr = r * 3.2, rr2 = Math.max(2, r * 1.2);
+          sctx.globalAlpha = Math.min(1, alpha * 0.5 * dim);
+          sctx.drawImage(sprite(col), px - hr, py - hr, hr * 2, hr * 2);
+          sctx.globalAlpha = Math.min(1, alpha * 1.5 * dim);
+          sctx.fillStyle = col; sctx.beginPath(); sctx.arc(px, py, rr2, 0, 6.283); sctx.fill();
+          sctx.globalAlpha = Math.min(1, 0.5 * dim); sctx.fillStyle = '#fff6e0';
+          sctx.beginPath(); sctx.arc(px - rr2 * 0.3, py - rr2 * 0.32, rr2 * 0.3, 0, 6.283); sctx.fill();
+          continue;
+        }
+        sctx.globalAlpha = Math.min(1, alpha * (isGold ? 1.1 : isRose ? 1.05 : isIce ? 1.7 : 1.55) * dim);
         sctx.fillStyle = col;
         sctx.fillRect(px - h, py - h, sz, sz);
         const tk = Math.sin(t * p.tw * 0.75 + p.ph);
-        if ((isRose && (p.kind === 'orn' && (i % 6) === 0)) || (pal.style === 'ice' && (p.kind === 'gold' || p.kind === 'orn' || tk > 0.9)) || ((pal.style === 'leaf' || pal.style === 'pixel') && (p.kind !== 'leaf' || tk > 0.92))) {
-          const cw = Math.max(1, sz * 0.42), cl = sz * (isIce && p.kind === 'leaf' ? 1.6 : 2.0);
-          sctx.globalAlpha = Math.min(1, (0.9 + 0.1 * tk) * dim);
-          sctx.fillStyle = '#ffffff';
+        if ((isGold && ((p.kind === 'gold' && tk > 0.3) || tk > 0.975)) || (isRose && (p.kind === 'orn' && (i % 6) === 0)) || (pal.style === 'ice' && (p.kind === 'gold' || p.kind === 'orn' || tk > 0.9)) || ((pal.style === 'leaf' || pal.style === 'pixel') && (p.kind !== 'leaf' || tk > 0.92))) {
+          const cw = Math.max(1, sz * (isGold ? 0.3 : 0.42)), cl = sz * (isGold ? 1.35 : isIce && p.kind === 'leaf' ? 1.6 : 2.0);
+          sctx.globalAlpha = Math.min(1, (isGold ? 0.75 : 0.9) + 0.1 * tk) * dim;
+          sctx.fillStyle = isGold ? '#ffe6a8' : '#ffffff';
           sctx.fillRect(px - cw / 2, py - cl, cw, cl * 2);
           sctx.fillRect(px - cl, py - cw / 2, cl * 2, cw);
         }
@@ -358,9 +378,9 @@
     }
 
     // 造型装饰（仅树形态）：冰蓝星光的白色丝带螺旋 / 水彩白色丝带
-    if (treeK > 0.02 && (pal.style === 'ice' || pal.style === 'rose' || pal.style === 'paint')) {
+    if (treeK > 0.02 && (pal.style === 'ice' || pal.style === 'rose' || pal.style === 'paint' || pal.style === 'gold')) {
       sctx.save(); sctx.lineJoin = 'round'; sctx.lineCap = 'round';
-      const strands = (pal.style === 'ice' || pal.style === 'rose') ? (isSmall ? 2 : 3) : 3;
+      const strands = pal.style === 'gold' ? 1 : (pal.style === 'ice' || pal.style === 'rose') ? (isSmall ? 2 : 3) : 3;
       const steps = 150;
       for (let k = 0; k < strands; k++) {
         const pts2 = [];
@@ -372,7 +392,18 @@
         }
         sctx.beginPath();
         for (let j = 0; j <= steps; j++) { const q = pts2[j]; j ? sctx.lineTo(q[0], q[1]) : sctx.moveTo(q[0], q[1]); }
-        if (pal.style === 'ice' || pal.style === 'rose') {
+        if (pal.style === 'gold') {
+          sctx.strokeStyle = 'rgba(255,90,50,' + (0.26 * treeK) + ')'; sctx.lineWidth = 7.5; sctx.stroke();
+          sctx.strokeStyle = 'rgba(255,96,54,' + (0.92 * treeK) + ')'; sctx.lineWidth = 3.0; sctx.stroke();
+          sctx.strokeStyle = 'rgba(255,226,160,' + (0.85 * treeK) + ')'; sctx.lineWidth = 0.9; sctx.stroke();
+          sctx.fillStyle = '#fff0c8';
+          for (let j = 0; j < steps; j += 7) {
+            const q = pts2[j], tw2 = 0.5 + 0.5 * Math.sin(t * 4 - j * 0.4);
+            const sz2 = Math.max(1, 2.2 * q[2] * (0.6 + 0.6 * tw2));
+            sctx.globalAlpha = (0.3 + 0.65 * tw2) * treeK;
+            sctx.fillRect(q[0] - sz2 / 2, q[1] - sz2 / 2, sz2, sz2);
+          }
+        } else if (pal.style === 'ice' || pal.style === 'rose') {
           sctx.strokeStyle = 'rgba(205,236,255,' + (0.2 * treeK) + ')'; sctx.lineWidth = 5.5; sctx.stroke();
           sctx.strokeStyle = 'rgba(246,251,255,' + (0.82 * treeK) + ')'; sctx.lineWidth = 1.5; sctx.stroke();
           sctx.fillStyle = '#ffffff';

@@ -152,8 +152,10 @@
     }
   }
 
-  let introShown = false, lastFormShown = 0, nextAuto = 0;
+  let introShown = false, lastFormShown = 0, nextAuto = 0, nextShot = 2;
+  const shots = [];
   hooks.fg = function (ctx, t, dt) {
+    const pal = X.palettes[st.paletteIdx];
     // 计划事件
     for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
     // 开场与变形完成后的礼花
@@ -179,8 +181,32 @@
     }
     ctx.restore();
 
+    // 流星
+    if (t > nextShot) {
+      nextShot = t + rnd(2.6, 5.2);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      shots.push({ x: X.W * (dir > 0 ? rnd(0.04, 0.46) : rnd(0.54, 0.96)), y: X.H * rnd(0.07, 0.3), vx: dir * rnd(170, 260), vy: rnd(70, 125), life: 1 });
+    }
+    if (shots.length) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      const sc = pal.style === 'gold' ? '#ffe3a0' : pal.style === 'rose' ? '#ffd6ec' : '#ffffff';
+      for (let i = shots.length - 1; i >= 0; i--) {
+        const sh = shots[i]; sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.life -= dt * 0.85;
+        if (sh.life <= 0) { shots.splice(i, 1); continue; }
+        const la = Math.min(1, sh.life * 1.6);
+        const gx = sh.x - sh.vx * 0.17, gy = sh.y - sh.vy * 0.17;
+        const sg = ctx.createLinearGradient(gx, gy, sh.x, sh.y);
+        sg.addColorStop(0, X.hexA(sc, 0)); sg.addColorStop(1, X.hexA(sc, 0.85 * la));
+        ctx.strokeStyle = sg; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(sh.x, sh.y); ctx.stroke();
+        const gg = ctx.createRadialGradient(sh.x, sh.y, 0, sh.x, sh.y, 9);
+        gg.addColorStop(0, X.hexA(sc, 0.9 * la)); gg.addColorStop(1, X.hexA(sc, 0));
+        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(sh.x, sh.y, 9, 0, 6.283); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // 雪
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = pal.style === 'gold' ? '#ffeccb' : '#fff';
     for (const s of snow) {
       s.y += s.v * dt * 60; s.x += Math.sin(t * 0.8 + s.p) * 0.28 + 0.12;
       if (s.y > X.H + 4) { s.y = -4; s.x = Math.random() * X.W; }
